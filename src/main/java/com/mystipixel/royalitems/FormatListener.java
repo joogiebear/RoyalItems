@@ -13,6 +13,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
+import org.bukkit.event.inventory.PrepareSmithingEvent;
 import org.bukkit.event.inventory.SmithItemEvent;
 import org.bukkit.event.player.PlayerHarvestBlockEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -99,6 +100,20 @@ public final class FormatListener implements Listener {
     public void onCraft(CraftItemEvent event) {
         if (service.worldEnabled(event.getWhoClicked().getWorld())) {
             replaceCurrent(event);
+        }
+    }
+
+    // The result slot copies the base item's components, dress included, so a netherite upgrade of a dressed
+    // diamond sword would preview as "Diamond Sword". Show the redressed result; onSmith covers the take.
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGH)
+    public void onPrepareSmith(PrepareSmithingEvent event) {
+        ItemStack result = event.getResult();
+        if (result == null || !service.worldEnabled(event.getView().getPlayer().getWorld())) {
+            return;
+        }
+        ItemStack formatted = service.formatIfSupported(result);
+        if (formatted != result) {
+            event.setResult(formatted);
         }
     }
 
