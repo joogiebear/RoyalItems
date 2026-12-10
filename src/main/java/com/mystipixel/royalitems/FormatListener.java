@@ -5,6 +5,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockDropItemEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
@@ -42,6 +43,27 @@ public final class FormatListener implements Listener {
                 entity.setItemStack(formatted);
             }
         }
+    }
+
+    // A placed chest, barrel, furnace or shulker box takes the item's name into its block entity. Ours
+    // would title the GUI and come back as a plain custom name on the drop, which never redresses or
+    // stacks with dressed ones again, so take it off; the drop is then plain and dressed as usual.
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent event) {
+        ItemStack placed = event.getItemInHand().clone();
+        if (service.getItemId(placed) == null) {
+            return;
+        }
+        org.bukkit.block.Block block = event.getBlockPlaced();
+        // the block entity gets the item's components after this event
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (block.getState(false) instanceof org.bukkit.block.TileState tile
+                    && tile instanceof org.bukkit.Nameable nameable
+                    && service.wroteName(placed, nameable.customName())) {
+                nameable.customName(null);
+                tile.update(true, false);
+            }
+        });
     }
 
     @EventHandler
