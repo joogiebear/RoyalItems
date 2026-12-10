@@ -167,6 +167,20 @@ class FormattedItemServiceTest {
         assertEquals(Set.of(new NamespacedKey("other", "mark")), states.get(upgraded).tags.keySet());
     }
 
+    @Test void anAnvilResultGetsOurNameBackButKeepsATypedOne() throws Exception {
+        define(Material.DIAMOND_SWORD, "Diamond Sword", List.of("Rare"), Map.of());
+        ItemStack dressed = service.formatIfSupported(new StackState(Material.DIAMOND_SWORD, Damageable.class).stack);
+        Component ours = dressed.getItemMeta().displayName();
+
+        ItemStack combined = dressed.clone();
+        states.get(combined).name = null;
+        assertEquals(ours, service.restoreAnvilName(combined).getItemMeta().displayName());
+
+        ItemStack renamed = dressed.clone();
+        states.get(renamed).name = Component.text("Excalibur");
+        assertSame(renamed, service.restoreAnvilName(renamed));
+    }
+
     @Test void playerNameAndForeignLoreSurviveRepeatedRefreshes() throws Exception {
         define(Material.DIAMOND_SWORD, "Sword", List.of("Old"), Map.of());
         ItemStack dressed = service.formatIfSupported(new StackState(Material.DIAMOND_SWORD, Damageable.class).stack);
