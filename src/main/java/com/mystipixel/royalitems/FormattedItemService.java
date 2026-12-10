@@ -633,6 +633,37 @@ public final class FormattedItemService {
     }
 
     /**
+     * The anvil result with our name put back, or {@code result} unchanged. An anvil with an empty or
+     * untouched rename field drops the custom name, which for a dressed item is ours; vanilla would fall
+     * back to the material's own name, so ours is the right one to fall back to. A name the player
+     * typed is kept.
+     */
+    public ItemStack restoreAnvilName(ItemStack result) {
+        if (result == null || result.getType().isAir()) {
+            return result;
+        }
+        String id = getItemId(result);
+        FormattedItemDefinition def = id == null ? null : byId.get(id);
+        if (def == null || def.material() != result.getType()) {
+            return result;
+        }
+        String stamp = readTag(result, key(NAME_STAMP));
+        ItemMeta meta = result.getItemMeta();
+        if (meta == null || meta.displayName() != null || stamp == null || NO_NAME.equals(stamp)) {
+            return result;
+        }
+        Rendered look = rendered.computeIfAbsent(def, FormattedItemService::render);
+        if (look.name() == null || !stamp.equals(look.nameStamp())) {
+            return result;
+        }
+        ItemStack updated = result.clone();
+        ItemMeta copy = updated.getItemMeta();
+        copy.displayName(look.name());
+        updated.setItemMeta(copy);
+        return updated;
+    }
+
+    /**
      * Whether {@code name} is the name we last wrote on {@code stack}: a dressed container placed as a
      * block copies it into the block entity, where it would become the GUI title and the broken
      * block's drop would carry it as a plain, undressable custom name.

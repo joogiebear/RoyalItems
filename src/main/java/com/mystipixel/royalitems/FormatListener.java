@@ -12,6 +12,7 @@ import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.inventory.SmithItemEvent;
 import org.bukkit.event.player.PlayerHarvestBlockEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -42,6 +43,20 @@ public final class FormatListener implements Listener {
             if (formatted != entity.getItemStack()) {
                 entity.setItemStack(formatted);
             }
+        }
+    }
+
+    // Combining or repairing a dressed item with the rename field left as it was drops its custom name,
+    // which is ours; put it back on the result. A typed name stays.
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGH)
+    public void onAnvil(PrepareAnvilEvent event) {
+        ItemStack result = event.getResult();
+        if (result == null || !service.worldEnabled(event.getView().getPlayer().getWorld())) {
+            return;
+        }
+        ItemStack restored = service.restoreAnvilName(result);
+        if (restored != result) {
+            event.setResult(restored);
         }
     }
 
