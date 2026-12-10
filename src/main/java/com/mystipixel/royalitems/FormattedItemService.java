@@ -555,11 +555,18 @@ public final class FormattedItemService {
     }
 
     // Rewrites only the fields the definition owns, on the existing meta, so anvil enchants and damage
-    // survive. Items whose definition was removed or whose material changed are left alone.
+    // survive. Items whose definition was removed are left alone. An item whose material changed under
+    // our tag (a smithing upgrade, a dyed shulker box: both copy every component) takes the new
+    // material's dress, or loses ours if that material has none, so it isn't named and tagged as the
+    // old item.
     private ItemStack refreshIfStale(ItemStack stack, String id) {
         FormattedItemDefinition def = byId.get(id);
-        if (def == null || def.material() != stack.getType()) {
+        if (def == null) {
             return stack;
+        }
+        if (def.material() != stack.getType()) {
+            FormattedItemDefinition now = byMaterial.get(stack.getType());
+            return now != null ? dress(stack, now, false) : undress(stack);
         }
         if (def.hash().equals(readTag(stack, key(DEF_HASH))) && readTag(stack, key(OWNED_TAGS)) != null
                 && !needsStyleCleanup(stack) && !hidesLodestoneName(stack)) {
@@ -619,6 +626,47 @@ public final class FormattedItemService {
                 meta.setTooltipStyle(NamespacedKey.fromString(desiredStyle));
             } else {
                 meta.setTooltipStyle(null);
+            }
+        }
+        updated.setItemMeta(meta);
+        return updated;
+    }
+
+    /**
+     * Whether {@code name} is the name we last wrote on {@code stack}: a dressed container placed as a
+     * block copies it into the block entity, where it would become the GUI title and the broken
+     * block's drop would carry it as a plain, undressable custom name.
+     */
+    public boolean wroteName(ItemStack stack, Component name) {
+        if (stack == null || name == null || getItemId(stack) == null) {
+            return false;
+        }
+        String stamp = readTag(stack, key(NAME_STAMP));
+        return stamp != null && stamp.equals(fingerprint(name));
+    }
+
+    // returns a clone without what we own: the name and lore while their stamps still match, our tags
+    // and stamps, and the tooltip style we set
+    private ItemStack undress(ItemStack stack) {
+        ItemStack updated = stack.clone();
+        ItemMeta meta = updated.getItemMeta();
+        if (meta == null) {
+            return stack;
+        }
+        PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        if (owns(pdc, NAME_STAMP, fingerprint(meta.displayName())) || styledByUs(meta.displayName())) {
+            meta.displayName(null);
+        }
+        if (owns(pdc, LORE_STAMP, loreFingerprint(meta.lore()))) {
+            meta.lore(null);
+        }
+        NamespacedKey style = meta.getTooltipStyle();
+        if (style != null && owns(pdc, STYLE_STAMP, style.asString())) {
+            meta.setTooltipStyle(null);
+        }
+        for (NamespacedKey tag : pdc.getKeys()) {
+            if (tag.getNamespace().equals(itemIdKey.getNamespace())) {
+                pdc.remove(tag);
             }
         }
         updated.setItemMeta(meta);

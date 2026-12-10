@@ -127,6 +127,46 @@ class FormattedItemServiceTest {
         assertEquals(413, original.damage);
     }
 
+    // a smithing upgrade copies every component onto the new material
+    private ItemStack asMaterial(ItemStack stack, Material material) {
+        StackState from = states.get(stack);
+        StackState moved = new StackState(material, from.metaClass);
+        moved.tags.putAll(from.tags);
+        moved.name = from.name;
+        moved.lore = from.lore;
+        moved.damage = from.damage;
+        moved.amount = from.amount;
+        moved.style = from.style;
+        return moved.stack;
+    }
+
+    @Test void aSmithingUpgradeTakesTheNewMaterialsDress() throws Exception {
+        define(Material.DIAMOND_SWORD, "Diamond Sword", List.of("Rare"), Map.of());
+        define(Material.NETHERITE_SWORD, "Netherite Sword", List.of("Legendary"), Map.of());
+        ItemStack diamond = service.formatIfSupported(new StackState(Material.DIAMOND_SWORD, Damageable.class).stack);
+        states.get(diamond).damage = 40;
+
+        ItemStack upgraded = service.formatIfSupported(asMaterial(diamond, Material.NETHERITE_SWORD));
+
+        assertEquals("netherite_sword", service.getItemId(upgraded));
+        assertEquals(Component.text("Netherite Sword").decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
+                upgraded.getItemMeta().displayName());
+        assertEquals(40, ((Damageable) upgraded.getItemMeta()).getDamage());
+    }
+
+    @Test void aSmithingUpgradeToAnUndressedMaterialLosesOnlyOurDress() throws Exception {
+        define(Material.DIAMOND_SWORD, "Diamond Sword", List.of("Rare"), Map.of());
+        ItemStack diamond = service.formatIfSupported(new StackState(Material.DIAMOND_SWORD, Damageable.class).stack);
+        states.get(diamond).tags.put(new NamespacedKey("other", "mark"), "kept");
+
+        ItemStack upgraded = service.formatIfSupported(asMaterial(diamond, Material.NETHERITE_SWORD));
+
+        assertNull(service.getItemId(upgraded));
+        assertNull(upgraded.getItemMeta().displayName());
+        assertNull(upgraded.getItemMeta().lore());
+        assertEquals(Set.of(new NamespacedKey("other", "mark")), states.get(upgraded).tags.keySet());
+    }
+
     @Test void playerNameAndForeignLoreSurviveRepeatedRefreshes() throws Exception {
         define(Material.DIAMOND_SWORD, "Sword", List.of("Old"), Map.of());
         ItemStack dressed = service.formatIfSupported(new StackState(Material.DIAMOND_SWORD, Damageable.class).stack);
